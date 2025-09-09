@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import ItemCard from './ItemCard';
+import { useI18n } from '../context/I18nContext';
 
 export default function TodoItem({ item, onToggle, onDelete }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
 
   const prefix = (
@@ -22,7 +24,7 @@ export default function TodoItem({ item, onToggle, onDelete }) {
 
   const actions = (
     <>
-      <button className="btn danger" onClick={() => onDelete(item.id)} disabled={busy}>Delete</button>
+      <button className="btn danger" onClick={() => onDelete(item.id)} disabled={busy}>{t('common.delete')}</button>
     </>
   );
 
@@ -36,4 +38,3 @@ export default function TodoItem({ item, onToggle, onDelete }) {
     />
   );
 }
-

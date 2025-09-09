@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
+import { toast } from 'react-hot-toast';
+import { useI18n } from '../context/I18nContext';
 import { api } from '../services/api';
+import { mapErrorMessage } from '../utils/errors';
 
 export default function Login() {
   const { login } = useUser();
+  const { t } = useI18n();
   const [mode, setMode] = useState('password'); // 'password' | 'email'
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -34,23 +38,27 @@ export default function Login() {
         const resp = await api.post('/api/v1/auth/login', { userName: name.trim(), password });
         if (resp?.token && resp?.user) {
           login(resp.token, resp.user);
+          toast.success(t('login.loggedIn'));
           navigate(from, { replace: true });
         } else {
           setError('Invalid response from server');
         }
       } else {
         if (!email.trim() || !code.trim()) return;
-        // Requires backend support
         const resp = await api.post('/api/v1/auth/login-email', { email: email.trim(), code: code.trim() });
         if (resp?.token && resp?.user) {
           login(resp.token, resp.user);
+          toast.success(t('login.loggedIn'));
           navigate(from, { replace: true });
         } else {
           setError('Invalid response from server');
         }
       }
     } catch (err) {
-      setError('Login failed');
+      const raw = err?.detail || err?.message || 'Login failed';
+      const msg = mapErrorMessage(raw, t);
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -64,20 +72,27 @@ export default function Login() {
     try {
       await api.post('/api/v1/auth/email/code', { email: email.trim(), purpose: 'login' });
       setSendWait(60);
+      toast.success(t('toast.codeSent'));
     } catch (err) {
-      setError(err?.detail || err?.message || 'Failed to send code');
+      const raw = err?.detail || err?.message || 'Failed to send code';
+      const msg = mapErrorMessage(raw, t);
+      setError(msg);
+      toast.error(msg);
+      if (raw.includes('发送过于频繁') || raw.includes('Too Many') || raw.includes('429')) {
+        setSendWait((s) => (s > 0 ? s : 60));
+      }
     }
   }
 
   return (
     <div className="login panel">
       <div className="auth-header">
-        <h2>Welcome Back</h2>
-        <p className="hint">Sign in with password or email code.</p>
+        <h2>{t('login.title')}</h2>
+        <p className="hint">{t('login.hint')}</p>
       </div>
       <div className="tabs">
-        <div className={`tab ${mode==='password'?'active':''}`} onClick={() => setMode('password')}>Password Login</div>
-        <div className={`tab ${mode==='email'?'active':''}`} onClick={() => setMode('email')}>Email Code Login</div>
+        <div className={`tab ${mode==='password'?'active':''}`} onClick={() => setMode('password')}>{t('login.passwordLogin')}</div>
+        <div className={`tab ${mode==='email'?'active':''}`} onClick={() => setMode('email')}>{t('login.emailLogin')}</div>
       </div>
       {mode === 'password' ? (
         <form className="form" onSubmit={handleSubmit}>
@@ -87,7 +102,7 @@ export default function Login() {
             autoComplete="username"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Username"
+            placeholder={t('login.username')}
           />
           <input
             type="password"
@@ -96,9 +111,9 @@ export default function Login() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
+            placeholder={t('login.password')}
           />
-          <button className="btn" type="submit" disabled={!name.trim() || !password || loading}>{loading ? '...' : 'Login'}</button>
+          <button className="btn" type="submit" disabled={!name.trim() || !password || loading}>{loading ? '...' : t('login.login')}</button>
         </form>
       ) : (
         <>
@@ -110,10 +125,15 @@ export default function Login() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email (QQ email supported)"
+              placeholder={t('login.email')}
             />
-            <button className="btn" type="button" onClick={sendCode} disabled={!email.trim() || sendWait>0}>{sendWait>0? `${sendWait}s` : 'Send Code'}</button>
+            <button className="btn" type="button" onClick={sendCode} disabled={!email.trim() || sendWait>0}>{sendWait>0? `${sendWait}s` : t('common.sendCode')}</button>
           </div>
+          {sendWait > 0 && (
+            <div className="hint" style={{ marginTop: 4 }}>
+              {t('common.secondsRetry', { s: sendWait })}
+            </div>
+          )}
           <form className="form" onSubmit={handleSubmit}>
             <input
               name="one-time-code"
@@ -121,14 +141,19 @@ export default function Login() {
               autoComplete="one-time-code"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="Verification Code"
+              placeholder={t('common.verificationCode')}
             />
-            <button className="btn" type="submit" disabled={!email.trim() || !code.trim() || loading}>{loading ? '...' : 'Login'}</button>
+            <button className="btn" type="submit" disabled={!email.trim() || !code.trim() || loading}>{loading ? '...' : t('login.login')}</button>
           </form>
         </>
       )}
       {error && <div className="hint" style={{ color: '#f87171' }}>{error}</div>}
-      <div className="hint" style={{ marginTop: 8 }}>No account? <Link className="link" to={`/register${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ''}`}>Create one</Link></div>
+      {mode === 'email' && error && (error.includes('邮箱未注册') || error.includes('Email not registered')) && (
+        <div className="hint" style={{ marginTop: 8 }}>
+          {t('login.emailNotRegistered')}, <Link className="link" to={`/register?email=${encodeURIComponent(email.trim())}${nextParam ? `&next=${encodeURIComponent(nextParam)}` : ''}`}>{t('login.createOne')}</Link>
+        </div>
+      )}
+      <div className="hint" style={{ marginTop: 8 }}>{t('login.noAccount')} <Link className="link" to={`/register${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ''}`}>{t('login.createOne')}</Link></div>
     </div>
   );
 }

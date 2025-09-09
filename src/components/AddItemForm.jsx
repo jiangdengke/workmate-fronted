@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-export default function AddItemForm({ onAdd, placeholder = 'Enter title...', buttonText = 'Add', disabled, multiline = false }) {
+export default function AddItemForm({ onAdd, placeholder = 'Enter title...', buttonText = 'Add', disabled, multiline = false, buttonClassName = 'btn' }) {
   const [title, setTitle] = useState('');
   const [loading, setLoading] = useState(false);
   const canSubmit = title.trim().length > 0 && !loading && !disabled;
@@ -37,7 +37,7 @@ export default function AddItemForm({ onAdd, placeholder = 'Enter title...', but
           onChange={(e) => setTitle(e.target.value)}
         />
       )}
-      <button type="submit" disabled={!canSubmit} className="btn">
+      <button type="submit" disabled={!canSubmit} className={buttonClassName}>
         {loading ? '...' : buttonText}
       </button>
     </form>
